@@ -1,11 +1,11 @@
-# Fork-only workflow (marclawclaw/rabby-mobile): builds an UNOFFICIAL universal
-# APK from an upstream RabbyHub/rabby-mobile commit, signs it with this fork's
-# key, attests its build provenance and publishes it as a GitHub release that
-# Obtainium can track. Not affiliated with Rabby / DeBank.
+# Fork-only workflow (marclawclaw/rabby-mobile): builds "Bunnit", an UNOFFICIAL
+# universal APK of an upstream RabbyHub/rabby-mobile commit, signs it with this
+# fork's key, attests its build provenance and publishes it as a GitHub release
+# that Obtainium can track. Not affiliated with Rabby / DeBank.
 #
 # The app source is checked out from RabbyHub/rabby-mobile at the requested
-# ref, not from this fork, so the published APK is built from unmodified
-# upstream code. Only this workflow and the README differ in the fork.
+# ref. The only change applied to it is fork/bunnit/apply.sh, which replaces
+# the Rabby name and logo (reserved by Rabby's licence for republished builds).
 #
 # Secrets (environment "release"):
 #   ANDROID_KEYSTORE_B64      base64 of the PKCS12 keystore
@@ -110,6 +110,13 @@ jobs:
             /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
           df -h /
 
+      - name: Checkout fork (rebrand kit)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: fork
+          sparse-checkout: fork
+          persist-credentials: false
+
       - name: Checkout upstream source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,7 +141,7 @@ jobs:
             echo "sha=$sha"
             echo "version=$version"
             echo "code=$code"
-            echo "apk=rabby-mobile-$version-universal.apk"
+            echo "apk=bunnit-$version-universal.apk"
           } >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -162,6 +169,9 @@ jobs:
         run: |
           rustup toolchain install 1.95.0 --profile minimal \
             -t aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Rebrand as Bunnit (Rabby licence reserves its name and logo)
+        run: bash fork/fork/bunnit/apply.sh "$SRC"
 
       - name: Install JS dependencies
         working-directory: src
@@ -233,7 +243,9 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           **Unofficial build — not affiliated with Rabby / DeBank.**
 
-          Rabby Mobile $VERSION (versionCode $CODE), built from unmodified upstream
+          Bunnit $VERSION (versionCode $CODE): Rabby Mobile source, rebranded by
+          [\`fork/bunnit/apply.sh\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/fork/bunnit/apply.sh)
+          (name and logo only, as Rabby's licence requires), built from upstream
           [RabbyHub/rabby-mobile@${UPSTREAM_SHA:0:9}](https://github.com/RabbyHub/rabby-mobile/commit/$UPSTREAM_SHA)
           by [this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
 
@@ -248,5 +260,5 @@ jobs:
           flags=()
           [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Rabby Mobile $VERSION (unofficial)" --notes-file "$RUNNER_TEMP/notes.md" \
-            "${flags[@]}" "$OUT/$APK" "$OUT/$APK.sha256"
+            --title "Bunnit $VERSION (unofficial)" --notes-file "$RUNNER_TEMP/notes.md" \
+            "${flags[@]}" "$OUT/$APK" "$OUT/$APK.sha256" "$SRC/LICENSE#LICENSE (upstream MIT notice)"

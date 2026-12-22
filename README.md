@@ -2,12 +2,14 @@
 
 > [!WARNING]
 > **This is an unofficial fork. It is not affiliated with, endorsed by or supported by Rabby or DeBank in any manner.**
-> It exists only so that we can install our own CI-built, verifiable Android APK of Rabby Mobile.
-> The app code is unmodified upstream [RabbyHub/rabby-mobile](https://github.com/RabbyHub/rabby-mobile);
-> this fork only adds a CI workflow ([`.github/workflows/obtainium-apk.yml`](.github/workflows/obtainium-apk.yml)) and this section.
-> For official builds use Rabby's own channels: <https://rabby.io>.
+> It exists only so that we can install our own CI-built, verifiable Android APK, published as **Bunnit**.
+> Bunnit is the upstream [RabbyHub/rabby-mobile](https://github.com/RabbyHub/rabby-mobile) source with one change:
+> Rabby's licence reserves its brand name and logo for republished software, so
+> [`fork/bunnit/apply.sh`](fork/bunnit/apply.sh) replaces the app name, icon, splash and in-app logos with original Bunnit ones.
+> This fork otherwise only adds a CI workflow ([`.github/workflows/obtainium-apk.yml`](.github/workflows/obtainium-apk.yml)) and this section.
+> For official builds use Rabby's own channels.
 
-## Install via Obtainium (unofficial APK)
+## Install Bunnit via Obtainium (unofficial APK)
 
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/rabby-mobile)
 
@@ -27,16 +29,17 @@ com.debank.rabbymobile
 **Verify the build provenance** (proves the APK was produced by this repository's workflow, and from which upstream commit):
 
 ```sh
-gh attestation verify rabby-mobile-<version>-universal.apk --repo marclawclaw/rabby-mobile
+gh attestation verify bunnit-<version>-universal.apk --repo marclawclaw/rabby-mobile
 ```
 
 Things to know:
 
-- The package name is the same as the official app (`com.debank.rabbymobile`) but the signing key is different, so it **cannot
-  update over the Play Store / official APK**. Back up your seed phrases / private keys, uninstall the official app, then install this one.
+- The Android package name is still upstream's (`com.debank.rabbymobile`), with a different signing key, so Bunnit **cannot
+  update over the Play Store / official APK**. Back up your seed phrases / private keys, uninstall the official app, then install Bunnit.
 - Google Drive cloud backup relies on Google Sign-In, which Google ties to Rabby's own signing certificate; expect it not to work in this build.
+- Balances, transaction simulation, security checks, gas and swap still use Rabby's API, as in the official app. You can set your own
+  RPC per chain in the app's settings.
 - Releases trail upstream: a daily job checks upstream `develop` and, when `versionName` changes (`build: (prepare) publish X` commits), builds that commit. Upstream does not tag releases, so this is the version-bump commit, which may differ from what Rabby ships if fixes land after it.
-
 
 This monorepo is a collection of packages used across multiple RabbyHub clients (e.g. [`Rabby`](https://github.com/RabbyHub/Rabby/), [`rabby-mobile`](https://github.com/RabbyHub/rabby-mobile/)).
 
