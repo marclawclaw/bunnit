@@ -5,7 +5,7 @@
 > It exists only so that we can install our own CI-built, verifiable Android APK, published as **Bunnit**.
 > Bunnit is the upstream [RabbyHub/rabby-mobile](https://github.com/RabbyHub/rabby-mobile) source with one change:
 > Rabby's licence reserves its brand name and logo for republished software, so
-> [`fork/bunnit/apply.sh`](fork/bunnit/apply.sh) replaces the app name, icon, splash and in-app logos with original Bunnit ones.
+> [`fork/bunnit/apply.sh`](fork/bunnit/apply.sh) replaces the app name, icon, splash, in-app logos and Android package name with Bunnit ones.
 > This fork otherwise only adds a CI workflow ([`.github/workflows/obtainium-apk.yml`](.github/workflows/obtainium-apk.yml)) and this section.
 > For official builds use Rabby's own channels.
 
@@ -22,7 +22,7 @@ from a named upstream commit, signed with this fork's key, with a build-provenan
 then open the app in AppVerifier (or share the APK to it) and it compares the installed app against it.
 
 ```
-com.debank.rabbymobile
+io.github.marclawclaw.bunnit
 95:5F:7B:69:26:90:3E:B8:14:B5:64:DE:BE:31:02:CE:71:A9:70:CB:3B:8B:87:52:C7:D8:71:07:5C:74:D2:BB
 ```
 
@@ -34,9 +34,9 @@ gh attestation verify bunnit-<version>-universal.apk --repo marclawclaw/rabby-mo
 
 Things to know:
 
-- The Android package name is still upstream's (`com.debank.rabbymobile`), with a different signing key, so Bunnit **cannot
-  update over the Play Store / official APK**. Back up your seed phrases / private keys, uninstall the official app, then install Bunnit.
-- Google Drive cloud backup relies on Google Sign-In, which Google ties to Rabby's own signing certificate; expect it not to work in this build.
+- Bunnit has its own package name (`io.github.marclawclaw.bunnit`), so it installs **next to** the official app; it does not
+  share its data. Import your wallets into Bunnit with your seed phrases / private keys.
+- Push notifications and Google Drive cloud backup are tied to Rabby's own Firebase / Google project and do not work in Bunnit.
 - Balances, transaction simulation, security checks, gas and swap still use Rabby's API, as in the official app. You can set your own
   RPC per chain in the app's settings.
 - Releases trail upstream: a daily job checks upstream `develop` and, when `versionName` changes (`build: (prepare) publish X` commits), builds that commit. Upstream does not tag releases, so this is the version-bump commit, which may differ from what Rabby ships if fixes land after it.

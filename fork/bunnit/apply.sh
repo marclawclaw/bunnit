@@ -16,6 +16,28 @@ app="$src/apps/mobile"
 res="$app/android/app/src/main/res"
 [ -f "$res/values/strings.xml" ] || { echo "[bunnit] not a rabby-mobile checkout: $src" >&2; exit 1; }
 
+# Own Android package name, so Bunnit installs next to the official app and
+# does not carry Rabby's brand in its identifier.
+NEW_ID=io.github.marclawclaw.bunnit
+OLD_ID=com.debank.rabbymobile
+gradle="$app/android/app/build.gradle"
+sed -i "s/applicationId \"$OLD_ID\"/applicationId \"$NEW_ID\"/" "$gradle"
+grep -q "applicationId \"$NEW_ID\"" "$gradle"
+# The google-services Gradle plugin needs a client entry for the package.
+# Rabby's Firebase project does not know this package, so push notifications
+# and Google Sign-In do not work in Bunnit.
+gs="$app/android/app/google-services.json"
+sed -i "s/\"package_name\": \"$OLD_ID\"/\"package_name\": \"$NEW_ID\"/g" "$gs"
+grep -q "\"package_name\": \"$NEW_ID\"" "$gs"
+node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$gs"
+# Native code treats any package other than the production one as a
+# development build (startup tracing, frame-rate logging): point it at ours.
+java="$app/android/app/src/main/java/com/debank/rabbymobile"
+sed -i "s/PRODUCTION_APPLICATION_ID = \"$OLD_ID\"/PRODUCTION_APPLICATION_ID = \"$NEW_ID\"/" "$java/RabbyStartupTrace.java"
+sed -i "s/!\"$OLD_ID\".equals(BuildConfig.APPLICATION_ID)/!\"$NEW_ID\".equals(BuildConfig.APPLICATION_ID)/" "$java/MainActivity.java"
+grep -q "\"$NEW_ID\"" "$java/RabbyStartupTrace.java"
+grep -q "\"$NEW_ID\".equals" "$java/MainActivity.java"
+
 # Launcher / system name.
 sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">Bunnit</string>|' "$res/values/strings.xml"
 grep -q '<string name="app_name">Bunnit</string>' "$res/values/strings.xml"
