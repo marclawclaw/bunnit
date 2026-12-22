@@ -35,7 +35,7 @@ Things to know:
 - The package name is the same as the official app (`com.debank.rabbymobile`) but the signing key is different, so it **cannot
   update over the Play Store / official APK**. Back up your seed phrases / private keys, uninstall the official app, then install this one.
 - Google Drive cloud backup relies on Google Sign-In, which Google ties to Rabby's own signing certificate; expect it not to work in this build.
-- Releases trail upstream: they are built when upstream publishes a new version (`build: publish X` commits on `develop`).
+- Releases trail upstream: a daily job checks upstream `develop` and, when `versionName` changes (`build: (prepare) publish X` commits), builds that commit. Upstream does not tag releases, so this is the version-bump commit, which may differ from what Rabby ships if fixes land after it.
 
 
 This monorepo is a collection of packages used across multiple RabbyHub clients (e.g. [`Rabby`](https://github.com/RabbyHub/Rabby/), [`rabby-mobile`](https://github.com/RabbyHub/rabby-mobile/)).

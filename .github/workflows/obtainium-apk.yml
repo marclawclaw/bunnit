@@ -18,11 +18,15 @@
 name: Obtainium APK
 
 on:
+  schedule:
+    # Daily: build the latest upstream version bump on develop if it has no release yet.
+    - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
       upstream_ref:
-        description: 'RabbyHub/rabby-mobile commit SHA to build (e.g. the "build: publish X" commit)'
-        required: true
+        description: 'RabbyHub/rabby-mobile commit SHA to build. Empty: the latest versionName bump on develop'
+        required: false
+        default: ''
       prerelease:
         description: 'Mark the release as a pre-release'
         type: boolean
@@ -36,8 +40,55 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # No secrets here: decides what to build, or that there is nothing to do.
+  resolve:
+    name: Resolve upstream version
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      build: ${{ steps.pick.outputs.build }}
+    steps:
+      - name: Checkout upstream history (no blobs)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RabbyHub/rabby-mobile
+          ref: develop
+          fetch-depth: 0
+          filter: blob:none
+          path: up
+          persist-credentials: false
+
+      - name: Pick commit
+        id: pick
+        working-directory: up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.upstream_ref }}
+        run: |
+          set -euo pipefail
+          gradle=apps/mobile/android/app/build.gradle
+          if [ -n "$REQUESTED" ]; then
+            sha=$(git rev-parse --verify "$REQUESTED^{commit}")
+          else
+            # Most recent commit on develop that changed the versionName line.
+            sha=$(git log -1 --format=%H -G 'versionName "' -- "$gradle")
+          fi
+          version=$(git show "$sha:$gradle" | sed -n 's/^ *versionName "\(.*\)"/\1/p')
+          [ -n "$sha" ] && [ -n "$version" ]
+          echo "upstream $sha -> versionName $version"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release v$version already exists: nothing to do"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            [ -z "$REQUESTED" ] || { echo "::error::release v$version already exists"; exit 1; }
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build, sign, attest, release
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     environment: release
@@ -63,7 +114,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: RabbyHub/rabby-mobile
-          ref: ${{ inputs.upstream_ref }}
+          ref: ${{ needs.resolve.outputs.sha }}
           path: src
           persist-credentials: false
 
