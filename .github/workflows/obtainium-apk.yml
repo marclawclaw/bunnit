@@ -1,0 +1,196 @@
+# Fork-only workflow (marclawclaw/rabby-mobile): builds an UNOFFICIAL universal
+# APK from an upstream RabbyHub/rabby-mobile commit, signs it with this fork's
+# key, attests its build provenance and publishes it as a GitHub release that
+# Obtainium can track. Not affiliated with Rabby / DeBank.
+#
+# The app source is checked out from RabbyHub/rabby-mobile at the requested
+# ref, not from this fork, so the published APK is built from unmodified
+# upstream code. Only this workflow and the README differ in the fork.
+#
+# Secrets (environment "release"):
+#   ANDROID_KEYSTORE_B64      base64 of the PKCS12 keystore
+#   ANDROID_KEYSTORE_PASSWORD keystore (and key) password
+#   ANDROID_KEY_ALIAS         key alias
+#   RABBY_MOBILE_CODE         fork-specific keychain wrapping code (never rotate)
+#   RABBY_MOBILE_KR_PWD       fork-specific built-in password (never rotate)
+# Variables:
+#   ANDROID_CERT_SHA256       expected signing cert SHA-256 (AA:BB:..), checked before publishing
+name: Obtainium APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: 'RabbyHub/rabby-mobile commit SHA to build (e.g. the "build: publish X" commit)'
+        required: true
+      prerelease:
+        description: 'Mark the release as a pre-release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: obtainium-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, sign, attest, release
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment: release
+    permissions:
+      contents: write # create the release
+      id-token: write # provenance attestation
+      attestations: write
+    env:
+      SRC: ${{ github.workspace }}/src
+      OUT: ${{ github.workspace }}/out
+      NDK_VERSION: 27.3.13750724
+      BUILD_TOOLS: 35.0.0
+      NODE_OPTIONS: '--max_old_space_size=8192'
+      YARN_ENABLE_HARDENED_MODE: '0'
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
+          df -h /
+
+      - name: Checkout upstream source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RabbyHub/rabby-mobile
+          ref: ${{ inputs.upstream_ref }}
+          path: src
+          persist-credentials: false
+
+      - name: Resolve version
+        id: meta
+        working-directory: src
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          version=$(sed -n 's/^ *versionName "\(.*\)"/\1/p' apps/mobile/android/app/build.gradle)
+          code=$(sed -n 's/^ *versionCode \([0-9]*\)/\1/p' apps/mobile/android/app/build.gradle)
+          [ -n "$version" ] && [ -n "$code" ]
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release v$version already exists"; exit 1
+          fi
+          {
+            echo "sha=$sha"
+            echo "version=$version"
+            echo "code=$code"
+            echo "apk=rabby-mobile-$version-universal.apk"
+          } >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;$NDK_VERSION" "build-tools;$BUILD_TOOLS" "platforms;android-36" >/dev/null
+          echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
+
+      - name: Install JS dependencies
+        working-directory: src
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Build unsigned production APK (upstream reproducible lane)
+        working-directory: src/apps/mobile
+        env:
+          RABBY_MOBILE_CODE: ${{ secrets.RABBY_MOBILE_CODE }}
+          RABBY_MOBILE_KR_PWD: ${{ secrets.RABBY_MOBILE_KR_PWD }}
+        run: bash scripts/unsigned/build-android.sh --channel production --kind apk --out-dir "$OUT"
+
+      - name: Sign APK
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          APK: ${{ steps.meta.outputs.apk }}
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/release.p12"
+          umask 077
+          printf '%s' "$KS_B64" | base64 -d > "$ks"
+          unsigned="$OUT/app-release-unsigned.apk"
+          aligned="$RUNNER_TEMP/aligned.apk"
+          zipalign -P 16 -f 4 "$unsigned" "$aligned"
+          apksigner sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$KS_ALIAS" \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+            --out "$OUT/$APK" "$aligned"
+          rm -f "$ks"
+
+      - name: Verify signature
+        id: verify
+        env:
+          APK: ${{ steps.meta.outputs.apk }}
+          EXPECTED: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          apksigner verify --verbose --print-certs "$OUT/$APK" | tee "$RUNNER_TEMP/verify.txt"
+          got=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/verify.txt" \
+            | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          want=$(echo "$EXPECTED" | tr 'a-f' 'A-F')
+          if [ "$got" != "$want" ]; then
+            echo "::error::signing cert $got does not match ANDROID_CERT_SHA256 $want"; exit 1
+          fi
+          echo "cert=$got" >> "$GITHUB_OUTPUT"
+          (cd "$OUT" && sha256sum "$APK" > "$APK.sha256")
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ env.OUT }}/${{ steps.meta.outputs.apk }}
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          CODE: ${{ steps.meta.outputs.code }}
+          UPSTREAM_SHA: ${{ steps.meta.outputs.sha }}
+          APK: ${{ steps.meta.outputs.apk }}
+          CERT: ${{ steps.verify.outputs.cert }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          sum=$(cut -d' ' -f1 "$OUT/$APK.sha256")
+          unsigned_sum=$(cut -d' ' -f1 "$OUT/app-release-unsigned.apk.sha256")
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          **Unofficial build — not affiliated with Rabby / DeBank.**
+
+          Rabby Mobile $VERSION (versionCode $CODE), built from unmodified upstream
+          [RabbyHub/rabby-mobile@${UPSTREAM_SHA:0:9}](https://github.com/RabbyHub/rabby-mobile/commit/$UPSTREAM_SHA)
+          by [this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+
+          | | |
+          |---|---|
+          | APK SHA-256 | \`$sum\` |
+          | Unsigned APK SHA-256 (before zipalign + signing) | \`$unsigned_sum\` |
+          | Signing cert SHA-256 | \`$CERT\` |
+
+          Verify provenance: \`gh attestation verify $APK --repo $GITHUB_REPOSITORY\`
+          EOF
+          flags=()
+          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Rabby Mobile $VERSION (unofficial)" --notes-file "$RUNNER_TEMP/notes.md" \
+            "${flags[@]}" "$OUT/$APK" "$OUT/$APK.sha256"

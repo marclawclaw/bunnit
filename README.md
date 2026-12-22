@@ -1,5 +1,43 @@
 # Core Monorepo
 
+> [!WARNING]
+> **This is an unofficial fork. It is not affiliated with, endorsed by or supported by Rabby or DeBank in any manner.**
+> It exists only so that we can install our own CI-built, verifiable Android APK of Rabby Mobile.
+> The app code is unmodified upstream [RabbyHub/rabby-mobile](https://github.com/RabbyHub/rabby-mobile);
+> this fork only adds a CI workflow ([`.github/workflows/obtainium-apk.yml`](.github/workflows/obtainium-apk.yml)) and this section.
+> For official builds use Rabby's own channels: <https://rabby.io>.
+
+## Install via Obtainium (unofficial APK)
+
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/rabby-mobile)
+
+Tap the badge on your Android phone with [Obtainium](https://github.com/ImranR98/Obtainium) installed, or add
+`https://github.com/marclawclaw/rabby-mobile` as a GitHub source by hand. Obtainium then tracks this fork's
+[releases](https://github.com/marclawclaw/rabby-mobile/releases): each one is a universal APK (all ABIs) built by GitHub Actions
+from a named upstream commit, signed with this fork's key, with a build-provenance attestation.
+
+**Verify the signing certificate** with [AppVerifier](https://github.com/soupslurpr/AppVerifier): copy the block below,
+then open the app in AppVerifier (or share the APK to it) and it compares the installed app against it.
+
+```
+com.debank.rabbymobile
+95:5F:7B:69:26:90:3E:B8:14:B5:64:DE:BE:31:02:CE:71:A9:70:CB:3B:8B:87:52:C7:D8:71:07:5C:74:D2:BB
+```
+
+**Verify the build provenance** (proves the APK was produced by this repository's workflow, and from which upstream commit):
+
+```sh
+gh attestation verify rabby-mobile-<version>-universal.apk --repo marclawclaw/rabby-mobile
+```
+
+Things to know:
+
+- The package name is the same as the official app (`com.debank.rabbymobile`) but the signing key is different, so it **cannot
+  update over the Play Store / official APK**. Back up your seed phrases / private keys, uninstall the official app, then install this one.
+- Google Drive cloud backup relies on Google Sign-In, which Google ties to Rabby's own signing certificate; expect it not to work in this build.
+- Releases trail upstream: they are built when upstream publishes a new version (`build: publish X` commits on `develop`).
+
+
 This monorepo is a collection of packages used across multiple RabbyHub clients (e.g. [`Rabby`](https://github.com/RabbyHub/Rabby/), [`rabby-mobile`](https://github.com/RabbyHub/rabby-mobile/)).
 
 ## Modules
