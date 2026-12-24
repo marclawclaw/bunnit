@@ -11,11 +11,11 @@
 
 ## Install Bunnit via Obtainium (unofficial APK)
 
-[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/rabby-mobile)
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/bunnit)
 
 Tap the badge on your Android phone with [Obtainium](https://github.com/ImranR98/Obtainium) installed, or add
-`https://github.com/marclawclaw/rabby-mobile` as a GitHub source by hand. Obtainium then tracks this fork's
-[releases](https://github.com/marclawclaw/rabby-mobile/releases): each one is a universal APK (all ABIs) built by GitHub Actions
+`https://github.com/marclawclaw/bunnit` as a GitHub source by hand. Obtainium then tracks this fork's
+[releases](https://github.com/marclawclaw/bunnit/releases): each one is a universal APK (all ABIs) built by GitHub Actions
 from a named upstream commit, signed with this fork's key, with a build-provenance attestation.
 
 **Verify the signing certificate** with [AppVerifier](https://github.com/soupslurpr/AppVerifier): copy the block below,
@@ -29,7 +29,7 @@ io.github.marclawclaw.bunnit
 **Verify the build provenance** (proves the APK was produced by this repository's workflow, and from which upstream commit):
 
 ```sh
-gh attestation verify bunnit-<version>-universal.apk --repo marclawclaw/rabby-mobile
+gh attestation verify bunnit-<version>-universal.apk --repo marclawclaw/bunnit
 ```
 
 Things to know:

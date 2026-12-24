@@ -1,4 +1,4 @@
-# Fork-only workflow (marclawclaw/rabby-mobile): builds "Bunnit", an UNOFFICIAL
+# Fork-only workflow (marclawclaw/bunnit): builds "Bunnit", an UNOFFICIAL
 # universal APK of an upstream RabbyHub/rabby-mobile commit, signs it with this
 # fork's key, attests its build provenance and publishes it as a GitHub release
 # that Obtainium can track. Not affiliated with Rabby / DeBank.
